@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Food Stage BETA 2</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+body{overflow:hidden;background:#0d0907;font-family:'Segoe UI',sans-serif;color:#fff}
+#c{display:block;width:100vw;height:100vh}
+.ui{position:fixed;inset:0;pointer-events:none}
+.btn{pointer-events:auto;background:#ff7b00;color:#fff;border:3px solid #fff;border-radius:12px;padding:12px 24px;font-size:1.08rem;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #9e4800;transition:.1s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9e4800}
+#menu{background:radial-gradient(circle at 20% 45%,#6e350d,#241106 70%);display:flex;align-items:center;padding-left:8vw;pointer-events:auto}
+#menu-box{display:flex;flex-direction:column;gap:16px;max-width:350px}
+.logo{font-size:3rem;font-weight:900;color:#ffb703;text-shadow:4px 4px 0 #7a2200;line-height:1}
+.logo span{color:#fff;font-size:1.45rem;display:block;letter-spacing:3px}
+.badge{display:inline-block;background:#d90429;color:#fff;padding:4px 10px;border-radius:6px;font-size:.8rem;letter-spacing:2px;width:fit-content}
+#opts{background:rgba(0,0,0,.86);padding:15px;border-radius:12px;border:2px solid #ffb703;display:none;flex-direction:column;gap:10px;font-size:.9rem}
+#opts label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#hud{display:none;padding:12px}
+#order-box{position:absolute;top:12px;left:12px;background:rgba(20,10,5,.82);border:2px solid #ffb703;border-radius:10px;padding:10px 14px;min-width:210px;font-size:.88rem}
+#stats{position:absolute;top:12px;right:12px;background:rgba(20,10,5,.82);border:2px solid #fff;border-radius:10px;padding:8px 14px;text-align:right;font-size:.95rem;font-weight:bold}
+#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px;text-shadow:0 0 5px #000}
+#tip{position:absolute;top:56%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:3px 10px;border-radius:8px;font-size:.8rem;display:none}
+#msg{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);padding:8px 18px;border-radius:20px;font-weight:bold;display:none}
+#joy{position:absolute;bottom:24px;left:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4);pointer-events:auto;display:none;touch-action:none}
+#knob{position:absolute;top:33px;left:33px;width:44px;height:44px;border-radius:50%;background:rgba(255,183,3,.88)}
+#mob-act{position:absolute;bottom:34px;right:24px;display:none;flex-direction:column;gap:10px;pointer-events:auto}
+#gameover{display:none;background:#000;z-index:60;pointer-events:auto;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:8vh}
+#static{position:absolute;inset:0;width:100%;height:100%}
+#go-ui{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:18px;background:rgba(0,0,0,.72);padding:22px 36px;border-radius:16px;border:2px solid #ff2a2a}
+#go-title{font-size:2.4rem;font-weight:900;letter-spacing:4px;color:#ff2a2a;text-shadow:0 0 18px #ff0000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="ui">
+  <div id="menu-box">
+    <div class="badge">BETA 2</div>
+    <div class="logo">FOOD STAGE<span>BETA 2</span></div>
+    <button class="btn" id="b-play">JOUER</button>
+    <button class="btn" style="background:#3a86ff;box-shadow:0 4px 0 #1b4b9c" id="b-opt">OPTIONS</button>
+    <div id="opts">
+      <label>Son <input type="checkbox" id="o-snd" checked></label>
+      <label>Clavier <select id="o-key"><option value="zqsd">ZQSD</option><option value="wasd">WASD</option></select></label>
+      <label>Sensibilité <input type="range" id="o-sen" min="0.4" max="2.5" step="0.1" value="1"></label>
+      <label>Inverser axes <input type="checkbox" id="o-inv"></label>
+    </div>
+    <small style="opacity:.8">PC : Clic G prendre/cuire/servir • Clic D poser<br>Mobile : Joystick + Tactile</small>
+  </div>
+</div>
+
+<div id="hud" class="ui">
+  <div id="order-box"></div>
+  <div id="stats"></div>
+  <div id="cross">•</div>
+  <div id="tip"></div>
+  <div id="msg"></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="mob-act">
+    <button class="btn" id="b-take" style="padding:10px 14px;font-size:.9rem">✋ Action</button>
+    <button class="btn" id="b-drop" style="padding:10px 14px;font-size:.9rem;background:#3a86ff">📥 Poser</button>
+  </div>
+</div>
+
+<div id="gameover" class="ui">
+  <canvas id="static"></canvas>
+  <div id="go-ui">
+    <div id="go-title">Partie Terminée</div>
+    <button class="btn" id="b-retry">REJOUER</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+const isMob='ontouchstart'in window||navigator.maxTouchPoints>0;
+const cfg={snd:true,key:'zqsd',sen:1,inv:false};
+const state={
+  mode:'menu',stage:1,client:0,time:500,errs:0,order:null,held:null,
+  plate:[],tray:[],oven:{item:null,t:0},dark:false,darkT:0,
+  leaving:false,leaveTarget:null,jsPhase:'none',jsT:0,musicMood:'cosy'
+};
+
+// Audio procédural (cosy -> sombre -> Security Breach)
+let actx=null,musicTimer=null,stepIdx=0;
+function ensureAudio(){
+  if(!cfg.snd)return null;
+  if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state==='suspended')actx.resume();
+  return actx;
+}
+function tone(freq,dur,type='triangle',vol=0.08,slide=0){
+  const ctx=ensureAudio();if(!ctx)return;
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,ctx.currentTime);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,ctx.currentTime+dur);
+  g.gain.setValueAtTime(vol,ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0008,ctx.currentTime+dur);
+  o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);
+}
+function startMusic(){
+  stopMusic();
+  const cosy=[261.63,329.63,392.00,329.63,293.66,349.23,440.00,392.00];
+  const dark=[65.41,61.74,55.00,73.42,58.27,51.91,69.30,49.00];
+  musicTimer=setInterval(()=>{
+    if(!cfg.snd||state.mode!=='play')return;
+    const notes=state.musicMood==='dark'?dark:cosy;
+    const n=notes[stepIdx%notes.length];
+    tone(n,state.musicMood==='dark'?0.55:0.35,state.musicMood==='dark'?'sawtooth':'sine',state.musicMood==='dark'?0.07:0.055);
+    if(state.musicMood==='dark'&&stepIdx%2===0)tone(1180+Math.random()*500,0.08,'square',0.025);
+    stepIdx++;
+  },420);
+}
+function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}}
+function securityBreachScare(){
+  if(!cfg.snd)return;
+  const audio=new Audio('./jumpscare.mp3');
+  audio.volume=0.9;
+  audio.play().catch(()=>{
+    const ctx=ensureAudio();if(!ctx)return;
+    [55,92,165,420,980,1680,2450].forEach((f,i)=>tone(f,1.25,'sawtooth',0.16/(1+i*0.25),f*(i%2?1.6:0.45)));
+  });
+}
+
+
+
+// Textures inspirées des images fournies (bun sésame + salade + bois + carrelage)
+function makeTex(draw,w=256,h=256){
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  draw(cv.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+const texBun=makeTex((cx,w,h)=>{
+  const g=cx.createRadialGradient(w*.45,h*.4,15,w*.5,h*.5,w*.55);
+  g.addColorStop(0,'#f5be63');g.addColorStop(.65,'#d98a2b');g.addColorStop(1,'#9e5612');
+  cx.fillStyle=g;cx.fillRect(0,0,w,h);
+  cx.fillStyle='#fff3d1';
+  for(let i=0;i<90;i++){
+    cx.save();cx.translate(Math.random()*w,Math.random()*h);cx.rotate(Math.random()*6);
+    cx.beginPath();cx.ellipse(0,0,5,2.3,0,0,Math.PI*2);cx.fill();cx.restore();
+  }
+});
+const texLettuce=makeTex((cx,w,h)=>{
+  cx.fillStyle='#4f9d2f';cx.fillRect(0,0,w,h);
+  for(let i=0;i<42;i++){
+    cx.strokeStyle=i%2?'#88d44b':'#2f6b18';cx.lineWidth=6;
+    cx.beginPath();cx.arc(Math.random()*w,Math.random()*h,18+Math.random()*35,0,Math.PI*1.4);cx.stroke();
+  }
+});
+const texWood=makeTex((cx,w,h)=>{
+  cx.fillStyle='#784827';cx.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=8){cx.fillStyle=y%16?'rgba(45,20,5,.25)':'rgba(215,155,100,.14)';cx.fillRect(0,y,w,4)}
+});
+const texWall=makeTex((cx,w,h)=>{
+  cx.fillStyle='#e9cfb0';cx.fillRect(0,0,w,h);
+  cx.strokeStyle='rgba(120,75,45,.25)';cx.lineWidth=2;
+  for(let y=0;y<h;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(w,y);cx.stroke()}
+});
+
+// Options
+$('b-opt').onclick=()=>{const e=$('opts');e.style.display=e.style.display==='flex'?'none':'flex'};
+$('o-snd').onchange=e=>cfg.snd=e.target.checked;
+$('o-key').onchange=e=>cfg.key=e.target.value;
+$('o-sen').oninput=e=>cfg.sen=+e.target.value;
+$('o-inv').onchange=e=>cfg.inv=e.target.checked;
+
+// Three.js
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x2a180d);
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.08,60);
+cam.position.set(0,1.65,2.2);
+cam.rotation.order='YXZ';
+scene.add(cam);
+
+const amb=new THREE.AmbientLight(0xffdfb8,0.85);scene.add(amb);
+const light=new THREE.PointLight(0xffcf87,2.4,18);light.position.set(0,3.3,0.4);scene.add(light);
+
+const handGrp=new THREE.Group();handGrp.position.set(0.32,-0.28,-0.55);cam.add(handGrp);
+const mat=(c,r=0.65,map=null)=>new THREE.MeshStandardMaterial({color:c,roughness:r,map});
+const box=(w,h,d,m,x,y,z)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);scene.add(mesh);return mesh};
+
+// Salle cosy + fenêtres + porte + tables clients
+box(11,0.2,11,mat(0xffffff,0.6,texWood),0,-0.1,0);
+box(11,4.2,0.2,mat(0xffffff,0.8,texWall),0,2.1,-4.2);
+box(11,4.2,0.2,mat(0xffffff,0.8,texWall),0,2.1,4.5);
+box(0.2,4.2,11,mat(0xffffff,0.8,texWall),-5.2,2.1,0);
+box(0.2,4.2,11,mat(0xffffff,0.8,texWall),5.2,2.1,0);
+box(11,0.15,11,mat(0x3b2212,0.9),0,4.1,0);
+
+// Fenêtres lumineuses & porte derrière le client
+[-2.4,2.4].forEach(x=>{
+  box(1.6,1.4,0.12,mat(0xfff1c9,0.2),x,2.3,-4.08);
+  box(1.75,0.12,0.2,mat(0x5c3317,0.7),x,1.58,-4.05);
+});
+box(1.1,2.4,0.16,mat(0x5c3317,0.7),0,1.2,-4.06);
+
+// Comptoir
+box(6.6,1,1.25,mat(0xffffff,0.6,texWood),0,0.5,-1.2);
+box(6.7,0.08,1.35,mat(0xd9a773,0.45),0,1.02,-1.2);
+
+// Tables avec clients qui mangent en arrière-plan
+function makeTable(x,z,shirtColor){
+  const g=new THREE.Group();
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,0.08,16),mat(0xffffff,0.5,texWood));top.position.y=0.82;
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.12,0.82,10),mat(0x2b2b2b,0.5));leg.position.y=0.41;
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.3,0.65,12),mat(shirtColor,0.7));body.position.set(0,0.95,-0.55);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.23,12,12),mat(0xf5cbb6,0.6));head.position.set(0,1.45,-0.52);
+  g.add(top,leg,body,head);g.position.set(x,0,z);scene.add(g);
+}
+makeTable(-3.4,-3.1,0x72efdd);
+makeTable(3.4,-3.1,0xffb703);
+makeTable(-3.6,0.6,0xb5838d);
+
+// Interactables
+const objs=[];
+const addObj=(id,label,mesh)=>{mesh.userData={id,label};objs.push(mesh);return mesh};
+const itemsDef={
+  frites:{n:'Frites',m:mat(0xffd166,0.5)},
+  pain:{n:'Pain',m:mat(0xffffff,0.55,texBun)},
+  salade:{n:'Salade',m:mat(0xffffff,0.65,texLettuce)},
+  steak:{n:'Steak',m:mat(0x6f2c1b,0.7)},
+  fromage:{n:'Fromage',m:mat(0xffbe0b,0.35)},
+  ketchup:{n:'Ketchup',m:mat(0xd90429,0.3)},
+  mayo:{n:'Mayo',m:mat(0xfff3b0,0.3)},
+  burger_cru:{n:'Burger (cru)',m:mat(0xffffff,0.5,texBun)},
+  burger_cuit:{n:'Burger (cuit)',m:mat(0xe6a147,0.45,texBun)}
+};
+
+addObj('frites','Prendre Frites',box(0.45,0.25,0.35,itemsDef.frites.m,-2.1,1.18,-1.0));
+addObj('pain','Prendre Pain',box(0.38,0.18,0.38,itemsDef.pain.m,-1.45,1.15,-1.0));
+addObj('salade','Prendre Salade',box(0.38,0.12,0.38,itemsDef.salade.m,-0.95,1.12,-1.0));
+addObj('steak','Prendre Steak',box(0.38,0.12,0.38,itemsDef.steak.m,-0.45,1.12,-1.0));
+addObj('fromage','Prendre Fromage',box(0.36,0.08,0.36,itemsDef.fromage.m,0.05,1.10,-1.0));
+// Plaque de préparation burger
+const plateMesh=addObj('plate','Plaque Burger (poser/assembler)',box(0.65,0.05,0.52,mat(0x555b6e,0.35),0.85,1.08,-1.05));
+addObj('ketchup','Prendre Ketchup',box(0.16,0.38,0.16,itemsDef.ketchup.m,1.45,1.25,-1.0));
+addObj('mayo','Prendre Mayo',box(0.16,0.38,0.16,itemsDef.mayo.m,1.75,1.25,-1.0));
+
+const ovenMesh=addObj('oven','Four (6s)',box(0.92,0.75,0.7,mat(0x2d2d2d,0.4),2.65,1.42,-1.1));
+const trayMesh=addObj('tray','Plateau (Clic D: poser)',box(0.95,0.06,0.62,mat(0xd8d8d8,0.35),0,1.08,-1.62));
+const bellMesh=addObj('bell','Servir la commande',box(0.26,0.2,0.26,mat(0xffb703,0.25),-0.82,1.15,-1.62));
+
+// Visuel des couches sur la plaque
+const plateStack=new THREE.Group();plateStack.position.set(0.85,1.12,-1.05);scene.add(plateStack);
+function refreshPlate(){
+  while(plateStack.children.length)plateStack.remove(plateStack.children[0]);
+  state.plate.forEach((id,i)=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.08,0.34),itemsDef[id].m);
+    m.position.y=i*0.075;plateStack.add(m);
+  });
+}
+
+// Client actif
+const client=new THREE.Group();
+const cBody=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.42,0.92,16),mat(0xff8fab,0.7));cBody.position.y=0.95;
+const cHead=new THREE.Mesh(new THREE.SphereGeometry(0.33,16,16),mat(0xffe5d9,0.6));cHead.position.y=1.66;
+const e1=new THREE.Mesh(new THREE.SphereGeometry(0.05),mat(0x111111));e1.position.set(-0.11,1.72,0.29);
+const e2=e1.clone();e2.position.x=0.11;
+client.add(cBody,cHead,e1,e2);
+client.position.set(0,0,-2.45);scene.add(client);
+
+// Monstre de jumpscare (avec bras animé vers la caméra)
+const monster=new THREE.Group();
+const mHead=new THREE.Mesh(new THREE.SphereGeometry(0.55,14,14),mat(0x1e1b18,0.9));
+const mEyeL=new THREE.Mesh(new THREE.SphereGeometry(0.08),mat(0xff0022,0.1));mEyeL.position.set(-0.18,0.12,0.45);
+const mEyeR=mEyeL.clone();mEyeR.position.x=0.18;
+const mArm=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.24,1.6),mat(0x12100e,0.9));mArm.position.set(0.35,-0.2,0.5);
+monster.add(mHead,mEyeL,mEyeR,mArm);
+monster.visible=false;scene.add(monster);
+
+function setHeld(id){
+  state.held=id;
+  while(handGrp.children.length)handGrp.remove(handGrp.children[0]);
+  if(id){const m=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.2,0.25),itemsDef[id].m);handGrp.add(m)}
+}
+function toast(t){const e=$('msg');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1600)}
+
+function genOrder(){
+  const need=[];
+  if(Math.random()<0.65)need.push('frites');
+  if(Math.random()<0.8||!need.length)need.push('burger_cuit');
+  if(state.stage>=2&&Math.random()<0.75)need.push(Math.random()<0.5?'ketchup':'mayo');
+  state.order=need;state.tray=[];state.leaving=false;
+  client.visible=true;client.position.set(0,0,-2.45);client.rotation.y=0;
+  cBody.material.color.setHex([0xff8fab,0x8ecae6,0xbde0fe,0xa3b18a,0xf4a261][Math.floor(Math.random()*5)]);
+  updateHUD();
+}
+
+function updateHUD(){
+  if(!state.order)return;
+  $('order-box').innerHTML=`<b>BETA 2 — Stage ${state.stage}/5 • Client ${state.client+1}/6</b><br>Commande : ${state.order.map(x=>itemsDef[x].n).join(', ')}<br><small>Plaque : ${state.plate.length}/5 • Plateau : ${state.tray.map(x=>itemsDef[x].n).join(', ')||'vide'}</small>`;
+  $('stats').innerHTML=`⏱️ ${Math.ceil(state.time)}s<br>❌ ${state.errs}/3`;
+}
+
+function startGame(){
+  $('menu').style.display='none';$('gameover').style.display='none';$('hud').style.display='block';
+  if(isMob){$('joy').style.display='block';$('mob-act').style.display='flex'}
+  else $('c').requestPointerLock?.();
+  state.mode='play';state.stage=1;state.client=0;state.time=500;state.errs=0;
+  state.dark=false;state.jsPhase='none';state.musicMood='cosy';
+  state.plate=[];refreshPlate();state.oven={item:null,t:0};setHeld(null);monster.visible=false;
+  amb.intensity=0.85;light.intensity=2.4;
+  cam.position.set(0,1.65,2.2);cam.rotation.set(0,0,0);
+  genOrder();startMusic();
+}
+$('b-play').onclick=startGame;
+$('b-retry').onclick=startGame;
+
+function triggerHorror(reason){
+  if(state.dark)return;
+  state.dark=true;state.darkT=5;state.musicMood='dark';
+  client.visible=false;amb.intensity=0.05;light.intensity=0.06;
+  toast(reason+'... Les lumières s’éteignent...');
+}
+
+function startJumpscare(){
+  state.jsPhase='anim';state.jsT=1.15;
+  monster.visible=true;
+  securityBreachScare();
+}
+
+function showGameOverStatic(){
+  state.mode='gameover';monster.visible=false;stopMusic();
+  document.exitPointerLock?.();$('hud').style.display='none';$('gameover').style.display='flex';
+  const cv=$('static'),cx=cv.getContext('2d');cv.width=320;cv.height=180;
+  const loop=()=>{
+    if(state.mode!=='gameover')return;
+    const img=cx.createImageData(cv.width,cv.height);
+    for(let i=0;i<img.data.length;i+=4){const v=Math.random()*255;img.data[i]=img.data[i+1]=img.data[i+2]=v;img.data[i+3]=255}
+    cx.putImageData(img,0,0);requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+const ray=new THREE.Raycaster();
+let target=null;
+const steps=['pain','salade','steak','fromage','pain'];
+
+function interactLeft(){
+  if(state.mode!=='play'||state.dark||state.leaving||!target)return;
+  const id=target.userData.id;
+  if(id==='plate'){
+    if(state.plate.length===5){setHeld('burger_cru');state.plate=[];refreshPlate();toast('Burger cru pris sur la plaque !')}
+    else if(state.held){
+      const expected=steps[state.plate.length];
+      if(state.held===expected){
+        state.plate.push(state.held);setHeld(null);refreshPlate();tone(480+state.plate.length*70,.09);
+        toast(state.plate.length===5?'Prêt pour le four (6s) !':`Plaque ${state.plate.length}/5`);
+      }else{toast(`Il faut : ${itemsDef[expected].n}`);tone(180,.15,'sawtooth')}
+    }
+    return;
+  }
+  if(id==='oven'){
+    if(state.oven.item==='burger_cuit'){setHeld('burger_cuit');state.oven.item=null;toast('Burger cuit récupéré !')}
+    else if(state.held==='burger_cru'&&!state.oven.item){state.oven={item:'burger_cru',t:6};setHeld(null);toast('Cuisson 6s...')}
+    return;
+  }
+  if(id==='bell'){
+    const ok=state.order.length===state.tray.length&&state.order.every(x=>state.tray.includes(x));
+    if(ok){
+      tone(880,.18);toast('Merci ! Le client rejoint sa table...');
+      state.leaving=true;state.leaveTarget=new THREE.Vector3(state.client%2===0?-3.4:3.4,0,-2.6);
+    }else{
+      state.errs++;tone(140,.35,'sawtooth');toast(`Erreur (${state.errs}/3)`);state.tray=[];updateHUD();
+      if(state.errs>=3)triggerHorror('3 erreurs');
+    }
+    return;
+  }
+  if(itemsDef[id]){setHeld(id);tone(520,.06)}
+}
+
+function interactRight(){
+  if(state.mode!=='play'||state.dark||!target||!state.held)return;
+  if(target.userData.id==='tray'){state.tray.push(state.held);setHeld(null);tone(620,.07);updateHUD()}
+}
+
+addEventListener('mousedown',e=>{
+  if(state.mode!=='play'||isMob)return;
+  if(document.pointerLockElement!==$('c')){$('c').requestPointerLock?.();return}
+  if(e.button===0)interactLeft();if(e.button===2)interactRight();
+});
+addEventListener('contextmenu',e=>e.preventDefault());
+$('b-take').onclick=interactLeft;$('b-drop').onclick=interactRight;
+
+let yaw=0,pitch=0;
+addEventListener('mousemove',e=>{
+  if(state.mode!=='play'||document.pointerLockElement!==$('c'))return;
+  const inv=cfg.inv?-1:1;
+  yaw-=e.movementX*0.0022*cfg.sen*inv;
+  pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*0.0022*cfg.sen*inv));
+  cam.rotation.set(pitch,yaw,0);
+});
+const keys={};
+addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+
+let joyVec={x:0,y:0},joyId=null,lookId=null,lastT={x:0,y:0};
+$('joy').addEventListener('touchstart',e=>{joyId=e.changedTouches[0].identifier});
+$('joy').addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches)if(t.identifier===joyId){
+    const r=$('joy').getBoundingClientRect();
+    let dx=t.clientX-(r.left+55),dy=t.clientY-(r.top+55);
+    const d=Math.hypot(dx,dy),max=35;if(d>max){dx=dx/d*max;dy=dy/d*max}
+    $('knob').style.transform=`translate(${dx}px,${dy}px)`;joyVec={x:dx/max,y:dy/max};
+  }
+});
+$('joy').addEventListener('touchend',()=>{joyId=null;joyVec={x:0,y:0};$('knob').style.transform=''});
+$('c').addEventListener('touchstart',e=>{const t=e.changedTouches[0];lookId=t.identifier;lastT={x:t.clientX,y:t.clientY}});
+$('c').addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches)if(t.identifier===lookId){
+    const inv=cfg.inv?-1:1;
+    yaw-=(t.clientX-lastT.x)*0.005*cfg.sen*inv;
+    pitch=Math.max(-1.2,Math.min(1.2,pitch-(t.clientY-lastT.y)*0.005*cfg.sen*inv));
+    cam.rotation.set(pitch,yaw,0);lastT={x:t.clientX,y:t.clientY};
+  }
+});
+
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.1,(now-last)/1000);last=now;
+
+  if(state.mode==='play'){
+    let mx=joyVec.x,mz=joyVec.y;
+    if(keys['KeyW']||keys['KeyZ']||keys['ArrowUp'])mz-=1;
+    if(keys['KeyS']||keys['ArrowDown'])mz+=1;
+    if(keys['KeyA']||keys['KeyQ']||keys['ArrowLeft'])mx-=1;
+    if(keys['KeyD']||keys['ArrowRight'])mx+=1;
+    if(mx||mz){
+      const sp=3.2*dt,sin=Math.sin(yaw),cos=Math.cos(yaw);
+      cam.position.x=Math.max(-4.3,Math.min(4.3,cam.position.x+(mx*cos+mz*sin)*sp));
+      cam.position.z=Math.max(-0.2,Math.min(3.8,cam.position.z+(mz*cos-mx*sin)*sp));
+    }
+
+    if(state.jsPhase==='anim'){
+      state.jsT-=dt;
+      const p=1-Math.max(0,state.jsT/1.15);
+      const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion);
+      monster.position.copy(cam.position).addScaledVector(fwd,2.2-p*1.45);
+      monster.lookAt(cam.position);
+      mArm.position.z=0.4+p*1.15;
+      if(state.jsT<=0)showGameOverStatic();
+    }else if(!state.dark){
+      state.time-=dt;
+      if(state.time<=0){state.time=0;triggerHorror('Temps écoulé')}
+      updateHUD();
+    }else{
+      state.darkT-=dt;
+      if(state.darkT<=0)startJumpscare();
+    }
+
+    if(state.leaving&&state.leaveTarget){
+      client.position.lerp(state.leaveTarget,dt*2.4);
+      client.rotation.y=Math.atan2(state.leaveTarget.x-client.position.x,state.leaveTarget.z-client.position.z);
+      if(client.position.distanceTo(state.leaveTarget)<0.25){
+        state.leaving=false;state.client++;
+        if(state.client>=6){
+          state.stage++;state.client=0;state.time=Math.max(200,500-(state.stage-1)*60);
+          if(state.stage>5){alert('Bravo ! Tu as fini les 5 stages de Food Stage BETA 2 !');location.reload();return}
+          toast(`Stage ${state.stage} !`);
+        }
+        genOrder();
+      }
+    }
+
+    if(state.oven.item==='burger_cru'){
+      state.oven.t-=dt;ovenMesh.userData.label=`Cuisson ${Math.ceil(state.oven.t)}s`;
+      if(state.oven.t<=0){state.oven.item='burger_cuit';ovenMesh.userData.label='Récupérer Burger cuit';tone(980,.2);toast('🔔 Burger prêt !')}
+    }
+
+    ray.setFromCamera({x:0,y:0},cam);
+    const hits=ray.intersectObjects(objs);
+    if(hits.length&&hits[0].distance<4.0){
+      target=hits[0].object;$('cross').textContent='✋';$('tip').textContent=target.userData.label;$('tip').style.display='block';
+    }else{target=null;$('cross').textContent='•';$('tip').style.display='none'}
+  }
+  renderer.render(scene,cam);
+}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
